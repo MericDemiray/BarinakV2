@@ -12,62 +12,118 @@ public class CategoryController : Controller
 {
     private readonly MySqlDb _db;
 
-    public CategoryController(MySqlDb db) 
-    { 
-        _db = db; 
+    public CategoryController(MySqlDb db)
+    {
+        _db = db;
     }
 
     public IActionResult Index(string arama)
     {
-        var liste = new List<dynamic>();
+        var turlerListesi = new List<dynamic>();
 
         using (var baglanti = _db.GetConnection())
         {
             baglanti.Open();
-            
-            // Sadece Köpek (species_id = 1) ırklarını listeliyoruz
-            string sorgu = @"
-                SELECT 
-                    b.id AS BreedId,
-                    b.name AS BreedName,
-                    (SELECT COUNT(*) FROM animals a WHERE a.breed_id = b.id AND a.deleted_at IS NULL) AS AnimalCount
-                FROM breeds b
-                WHERE b.species_id = 1 AND b.is_active = 1 ";
 
-            // Arama kutusu doluysa filtreliyoruz
-            if (!string.IsNullOrWhiteSpace(arama))
+            // 1. Sistemdeki TÜM türleri çekiyoruz (Boş olanlar da dahil kartları görünecek)
+            string speciesQuery = "SELECT id, name FROM species ORDER BY id ASC";
+            var speciesList = new List<Tuple<int, string>>();
+
+            using (var sCmd = new MySqlCommand(speciesQuery, baglanti))
             {
-                sorgu += " AND b.name LIKE @arama ";
-            }
-
-            sorgu += " ORDER BY b.name ASC";
-                
-            using (var komut = new MySqlCommand(sorgu, baglanti))
-            {
-                if (!string.IsNullOrWhiteSpace(arama))
+                using (var sReader = sCmd.ExecuteReader())
                 {
-                    komut.Parameters.AddWithValue("@arama", "%" + arama.Trim() + "%");
-                }
-
-                using (var okuyucu = komut.ExecuteReader())
-                {
-                    while (okuyucu.Read())
+                    while (sReader.Read())
                     {
-                        liste.Add(new {
-                            BreedId = okuyucu["BreedId"],
-                            BreedName = okuyucu["BreedName"].ToString(),
-                            Count = Convert.ToInt32(okuyucu["AnimalCount"])
-                        });
+                        speciesList.Add(new Tuple<int, string>(Convert.ToInt32(sReader["id"]), sReader["name"].ToString()));
                     }
                 }
+            }
+
+            // 2. Her tür için kart oluşturuyoruz
+            foreach (var species in speciesList)
+            {
+                int speciesId = species.Item1;
+                string speciesName = species.Item2;
+                string turUpper = speciesName.ToUpperInvariant();
+
+                var irklar = new List<dynamic>();
+
+                string finalSorgu = @"
+                SELECT 
+                    i.id AS BreedId,
+                    i.irk_adi AS BreedName,
+                    (
+                      SELECT COUNT(*) FROM animals a 
+                      LEFT JOIN breeds b ON a.breed_id = b.id 
+                      WHERE (b.name = i.irk_adi OR a.breed_id = i.id) 
+                      AND a.species_id = @sId AND a.deleted_at IS NULL
+                    ) AS AnimalCount
+                FROM irklar i
+                WHERE i.tur = @tur
+                HAVING AnimalCount > 0";
+
+                if (!string.IsNullOrWhiteSpace(arama))
+                {
+                    finalSorgu += " AND i.irk_adi LIKE @arama ";
+                }
+
+                finalSorgu += " ORDER BY i.irk_adi ASC";
+
+                using (var iCmd = new MySqlCommand(finalSorgu, baglanti))
+                {
+                    iCmd.Parameters.AddWithValue("@tur", turUpper);
+                    iCmd.Parameters.AddWithValue("@sId", speciesId);
+                    if (!string.IsNullOrWhiteSpace(arama))
+                    {
+                        iCmd.Parameters.AddWithValue("@arama", "%" + arama.Trim() + "%");
+                    }
+
+                    using (var iReader = iCmd.ExecuteReader())
+                    {
+                        while (iReader.Read())
+                        {
+                            irklar.Add(new
+                            {
+                                BreedId = iReader["BreedId"],
+                                BreedName = iReader["BreedName"].ToString(),
+                                Count = Convert.ToInt32(iReader["AnimalCount"])
+                            });
+                        }
+                    }
+                }
+
+                // Türlerin tamamını listeye ekliyoruz ki ekranda tüm türlerin kartları (Köpek, Kedi, Kuş, Tavşan vb.) görünsün
+                turlerListesi.Add(new
+                {
+                    SpeciesId = speciesId,
+                    SpeciesName = speciesName,
+                    Irklar = irklar
+                });
             }
         }
 
         ViewBag.Arama = arama;
-        return View(liste);
+        return View(turlerListesi);
     }
-
-    // YENİ IRK EKLEME METODU (Artık formdan sadece Köpek için ID=1 gelecek)
+    [HttpPost]
+    public IActionResult TurEkle(string speciesName)
+    {
+        if (!string.IsNullOrWhiteSpace(speciesName))
+        {
+            using (var baglanti = _db.GetConnection())
+            {
+                baglanti.Open();
+                string sorgu = "INSERT INTO species (name) VALUES (@name)";
+                using (var komut = new MySqlCommand(sorgu, baglanti))
+                {
+                    komut.Parameters.AddWithValue("@name", speciesName.Trim());
+                    komut.ExecuteNonQuery();
+                }
+            }
+        }
+        return RedirectToAction("Index");
+    }
     [HttpPost]
     public IActionResult IrkEkle(int speciesId, string breedName)
     {
@@ -76,12 +132,27 @@ public class CategoryController : Controller
             using (var baglanti = _db.GetConnection())
             {
                 baglanti.Open();
-                string sorgu = "INSERT INTO breeds (species_id, name) VALUES (@sid, @name)";
-                using (var komut = new MySqlCommand(sorgu, baglanti))
+
+                // Tür ID'sine göre metinsel tür adını buluyoruz
+                string turAdiStr = "DİĞER";
+                string speciesNameQuery = "SELECT name FROM species WHERE id = @id";
+                using (var sCmd = new MySqlCommand(speciesNameQuery, baglanti))
                 {
-                    komut.Parameters.AddWithValue("@sid", speciesId);
-                    komut.Parameters.AddWithValue("@name", breedName.Trim());
-                    komut.ExecuteNonQuery();
+                    sCmd.Parameters.AddWithValue("@id", speciesId);
+                    var res = sCmd.ExecuteScalar();
+                    if (res != null)
+                    {
+                        turAdiStr = res.ToString().ToUpperInvariant();
+                    }
+                }
+
+                // irklar tablosuna ilgili türe ait yeni ırkı ekliyoruz
+                string irklarQuery = "INSERT IGNORE INTO irklar (tur, irk_adi, boyut_kategorisi, koken_ulke) VALUES (@tur, @irkAdi, 'ORTA', 'Bilinmiyor')";
+                using (var irkKomut = new MySqlCommand(irklarQuery, baglanti))
+                {
+                    irkKomut.Parameters.AddWithValue("@tur", turAdiStr);
+                    irkKomut.Parameters.AddWithValue("@irkAdi", breedName.Trim());
+                    irkKomut.ExecuteNonQuery();
                 }
             }
         }

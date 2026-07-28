@@ -98,6 +98,20 @@ public class AnimalController : Controller
                     }
                 }
             }
+
+            // Hayvan Kabul Formundaki Tür listesi için species tablosundan verileri çekiyoruz
+            var speciesList = new List<dynamic>();
+            using (var sCmd = new MySqlCommand("SELECT id, name FROM species ORDER BY id ASC", baglanti))
+            {
+                using (var sReader = sCmd.ExecuteReader())
+                {
+                    while (sReader.Read())
+                    {
+                        speciesList.Add(new { Id = sReader["id"], Name = sReader["name"].ToString() });
+                    }
+                }
+            }
+            ViewBag.SpeciesList = speciesList;
         }
 
         // Seçilen filtreleri arayüze (View'a) geri gönderiyoruz ki inputlar seçili kalabilsin
@@ -302,21 +316,26 @@ public class AnimalController : Controller
     public IActionResult GetIrklarByTur(long speciesId)
     {
         string turAdi = "";
-        switch (speciesId)
-        {
-            case 1: turAdi = "KÖPEK"; break;
-            case 2: turAdi = "KEDİ"; break;
-            case 3: turAdi = "KUŞ"; break;
-            case 4: turAdi = "TAVŞAN"; break;
-            case 5: turAdi = "ÇİFTLİK"; break;
-        }
-
         var liste = new List<dynamic>();
-        if (!string.IsNullOrEmpty(turAdi))
+
+        using (var baglanti = _db.GetConnection())
         {
-            using (var baglanti = _db.GetConnection())
+            baglanti.Open();
+
+            // ID'ye karşılık gelen tür adını species tablosundan dinamik olarak çekiyoruz
+            string speciesNameQuery = "SELECT name FROM species WHERE id = @id";
+            using (var sCmd = new MySqlCommand(speciesNameQuery, baglanti))
             {
-                baglanti.Open();
+                sCmd.Parameters.AddWithValue("@id", speciesId);
+                var res = sCmd.ExecuteScalar();
+                if (res != null)
+                {
+                    turAdi = res.ToString().ToUpperInvariant();
+                }
+            }
+
+            if (!string.IsNullOrEmpty(turAdi))
+            {
                 string sorgu = "SELECT irk_adi FROM irklar WHERE tur = @tur ORDER BY irk_adi ASC";
                 using (var komut = new MySqlCommand(sorgu, baglanti))
                 {

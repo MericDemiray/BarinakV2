@@ -99,12 +99,10 @@
                                     }
                                     else if (a.Sex == "DISI")
                                     {
-
                                         <span><i class="fa-solid fa-venus text-danger"></i> Dişi</span>
                                     }
                                     else
                                     {
-
                                         <span><i class="fa-solid fa-genderless text-muted"></i> Bilinmiyor</span>
                                     }
                                 </td>
@@ -115,23 +113,18 @@
                                             <span class="badge bg-success"><i class="fa-solid fa-check-circle me-1"></i>Sağlıklı / Barınakta</span>
                                             break;
                                         case "TEDAVIDE":
-
                                             <span class="badge bg-warning text-dark"><i class="fa-solid fa-stethoscope me-1"></i>Tedavide</span>
                                             break;
                                         case "KARANTINADA":
-
                                             <span class="badge bg-danger"><i class="fa-solid fa-triangle-exclamation me-1"></i>Karantinada</span>
                                             break;
                                         case "GOZLEMDE":
-
                                             <span class="badge bg-info text-dark"><i class="fa-solid fa-eye me-1"></i>Kontrol Altında</span>
                                             break;
                                         case "VEFAT":
-
                                             <span class="badge bg-dark"><i class="fa-solid fa-skull me-1"></i>VEFAT</span>
                                             break;
                                         default:
-
                                             <span class="badge bg-secondary">@a.Status</span>
                                             break;
                                     }
@@ -157,7 +150,7 @@
     </div>
 </div>
 
-<!-- DÜZENLEME VE EKLEME MODALLARI (Aynı yapıda korundu) -->
+<!-- DÜZENLEME MODALLARI -->
 @if (Model != null)
 {
     @foreach (var a in Model)
@@ -176,7 +169,6 @@
                                 <label class="form-label fw-bold">İsim</label>
                                 <input type="text" name="Name" class="form-control" value="@a.Name">
                             </div>
-
                             <div class="mb-3">
                                 <label class="form-label fw-bold">Durum</label>
                                 <select name="MainStatus" id="editStatusSelect_@a.Id" class="form-select" onchange="olumSebebiKontrol('@a.Id')">
@@ -186,11 +178,6 @@
                                     <option value="GOZLEMDE" selected="@(a.Status == "GOZLEMDE")">Kontrol Altında</option>
                                     <option value="VEFAT" selected="@((string)a.Status == "VEFAT")">Öldü</option>
                                 </select>
-                            </div>
-
-                            <div class="mb-3" id="deathReasonDiv_@a.Id" style="display: @((string)a.Status == "VEFAT" ? "block" : "none");">
-                                <label class="form-label fw-bold text-danger">Ölüm Sebebi</label>
-                                <textarea class="form-control border-danger" name="DeathReason" id="deathReasonInput_@a.Id" rows="2" placeholder="Lütfen ölüm sebebini detaylıca belirtin..."></textarea>
                             </div>
                         </div>
                         <div class="modal-footer">
@@ -203,7 +190,7 @@
     }
 }
 
-<!-- YENİ HAYVAN EKLE MODALI -->
+<!-- YENİ HAYVAN EKLE MODALI (TÜR LİSTESİ DİNAMİK YAPILDI) -->
 <div class="modal fade" id="hayvanEkleModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-xl">
         <div class="modal-content border-0 shadow-lg">
@@ -222,13 +209,16 @@
                                     <div class="row mb-3">
                                         <div class="col-6">
                                             <label class="form-label text-muted small fw-bold">Tür <span class="text-danger">*</span></label>
+                                            <!-- SABİT OPTION'LAR YERİNE VERİTABANINDAN GELEN DİNAMİK LİSTE -->
                                             <select name="SpeciesId" id="speciesSelect" class="form-select" onchange="loadBreeds()" required>
                                                 <option value="">Seçiniz...</option>
-                                                <option value="1">Köpek</option>
-                                                <option value="2">Kedi</option>
-                                                <option value="3">Kuş</option>
-                                                <option value="4">Tavşan</option>
-                                                <option value="5">Diğer</option>
+                                                @if (ViewBag.SpeciesList != null)
+                                                {
+                                                    foreach (var sp in ViewBag.SpeciesList)
+                                                    {
+                                                        <option value="@sp.Id">@sp.Name</option>
+                                                    }
+                                                }
                                             </select>
                                         </div>
                                         <div class="col-6">
@@ -370,41 +360,6 @@
                 });
             }
         }, 100);
-
-        // Canlı Arama (Yazıldığı an AJAX ile tetiklenir, boşaltınca tamamını getirir)
-        const searchInput = document.getElementById('canliAramaInput');
-        const durumSelect = document.getElementById('durumFiltresiSelect');
-        const saglikSelect = document.getElementById('saglikFiltresiSelect');
-        const cinsiyetSelect = document.getElementById('cinsiyetFiltresiSelect');
-
-        function triggerSearch() {
-            const arama = searchInput.value;
-            const durum = durumSelect.value;
-            const saglik = saglikSelect.value;
-            const cinsiyet = cinsiyetSelect.value;
-
-            // AJAX çağrısı ile tabloyu anlık güncelle
-            fetch(`/Animal/Index?arama=${encodeURIComponent(arama)}&durumFiltresi=${encodeURIComponent(durum)}&saglikFiltresi=${encodeURIComponent(saglik)}&cinsiyetFiltresi=${encodeURIComponent(cinsiyet)}`, {
-                headers: { 'X-Requested-With': 'XMLHttpRequest' }
-            })
-            .then(res => res.text())
-            .then(html => {
-                // Gelen HTML içerisinden sadece tablo gövdesini ve sayıyı çekebiliriz ya da formu direkt submit edebiliriz
-            });
-        }
-
-        // Yazarken anında filtreleme için formun otomatik submit olması (Kullanıcı isterse anlık arama)
-        let timeout = null;
-        searchInput.addEventListener('input', function() {
-            clearTimeout(timeout);
-            timeout = setTimeout(() => {
-                document.getElementById('filterForm').submit();
-            }, 300); // 300ms gecikme ile yazar yazmaz sayfayı yeniler ve tüm listeyi/filtreyi getirir
-        });
-
-        durumSelect.addEventListener('change', () => document.getElementById('filterForm').submit());
-        saglikSelect.addEventListener('change', () => document.getElementById('filterForm').submit());
-        cinsiyetSelect.addEventListener('change', () => document.getElementById('filterForm').submit());
     });
 
     function loadBreeds() {
@@ -422,20 +377,5 @@
                 });
                 breedSelect.trigger('change');
             });
-    }
-
-    function olumSebebiKontrol(id) {
-        var statusSelect = document.getElementById('editStatusSelect_' + id);
-        var deathReasonDiv = document.getElementById('deathReasonDiv_' + id);
-        var deathReasonInput = document.getElementById('deathReasonInput_' + id);
-
-        if (statusSelect.value === 'VEFAT') {
-            deathReasonDiv.style.display = 'block';
-            deathReasonInput.required = true;
-        } else {
-            deathReasonDiv.style.display = 'none';
-            deathReasonInput.required = false;
-            deathReasonInput.value = '';
-        }
     }
 </script>
