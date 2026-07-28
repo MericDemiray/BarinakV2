@@ -1,0 +1,23 @@
+appsettings.Development.json dosyası oluştur şunu içine yaz:
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  }
+}
+
+appsettings.json dosyasını oluştur şunu içine yaz:
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "AllowedHosts": "*",
+  "ConnectionStrings": {
+    "DefaultConnection": "Server=127.0.0.1;Port="kendi mysql portun";Database="mysql database adın";User=root;Password="mysql şifren";AllowUserVariables=True;CharSet=utf8;"
+  }
+}
