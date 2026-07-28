@@ -1,0 +1,10 @@
+# .NET / VisualStudio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+# Veritabanı şifresini içeren yerel ayar dosyası
+appsettings.Development.json
+appsettings.json
